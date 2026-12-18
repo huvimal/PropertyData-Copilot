@@ -1,0 +1,65 @@
+:root { --ink: #14303a; --soft: #4c6670; --sky: #cfe9ee; --brick: #c4432b; --roof: #7c2315; --teal: #1c6a75; --deep: #0f424a; --light: #ffe9a8; --line: #cbd9dd; color-scheme: light; font: 400 1.05rem/1.5 'Source Sans 3 Variable', sans-serif; color: var(--ink); background: #fff }
+* { box-sizing: border-box }
+body { margin: 0 }
+button, input, select, textarea { font: inherit; color: inherit }
+button { cursor: pointer; background: none; border: 2px solid var(--ink); border-radius: 3px; padding: .42rem 1.05rem; font-weight: 600 }
+button:disabled { opacity: .4; cursor: default }
+h1, h2, p { margin: 0 }
+:focus-visible { outline: 3px solid #0b5bd3; outline-offset: 2px }
+.link { border: 0; padding: .3rem 0; text-decoration: underline; text-underline-offset: .2em }
+.solid { background: var(--brick); border-color: var(--brick); color: #fff }
+header { background: var(--sky); padding: 0 clamp(1rem, 4vw, 3.2rem) 1.4rem }
+.bar { display: flex; justify-content: space-between; align-items: center; padding-top: 1rem }
+h1 { font: 800 clamp(2rem, 5.4vw, 4rem)/1.1 'Montserrat Variable', sans-serif; letter-spacing: -.04em; margin: 1.5rem 0 .6rem }
+h2 { font: 700 1.15rem/1.35 'Montserrat Variable', sans-serif; letter-spacing: -.01em }
+.lead { font-size: 1.18rem; max-width: 62ch }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: 1.2rem }
+.problem { color: #9b1c0a; font-weight: 700; margin-top: .7rem }
+.paste { margin-top: 1rem; max-width: 52rem }
+.paste label { display: block; margin-bottom: .3rem }
+textarea { width: 100%; border: 2px solid var(--ink); border-radius: 3px; padding: .7rem; background: #fff; margin-bottom: .5rem; resize: vertical }
+.nothing { padding: 3rem clamp(1rem, 4vw, 3.2rem); background: var(--sky) }
+
+/* The street: one house a listing. */
+.street { background: linear-gradient(var(--sky), #eef8fa 78%, #fff) }
+.row { display: flex; align-items: flex-end; gap: 9px; overflow-x: auto; padding: 1.4rem clamp(1rem, 4vw, 3.2rem) 0; min-height: 14.5rem; border-bottom: 7px solid var(--ink) }
+.house { --w: var(--brick); --r: var(--roof); flex: none; border: 0; padding: 0; border-radius: 0; display: flex; flex-direction: column; align-items: stretch; position: relative }
+.house.rent { --w: var(--teal); --r: var(--deep) }
+.roof { height: 22px; background: var(--r); clip-path: polygon(50% 0, 100% 100%, 0 100%); margin: 0 -3px }
+.rent .roof { clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); height: 11px }
+.wall { background: var(--w); display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px 9px; padding: 11px 6px 0; overflow: hidden }
+.wall i { width: 11px; height: 15px; background: var(--light) }
+.land .wall { background: repeating-linear-gradient(90deg, var(--w) 0 4px, transparent 4px 10px); border-top: 3px solid var(--w) }
+.tag { text-align: center; font: 600 .82rem/1.6 'Montserrat Variable', sans-serif }
+.house[aria-pressed=true] .tag { background: var(--ink); color: #fff; border-radius: 3px; margin-bottom: 4px }
+.house:hover .wall { filter: brightness(1.12) }
+.key { display: flex; flex-wrap: wrap; gap: .2rem 1.4rem; padding: .7rem clamp(1rem, 4vw, 3.2rem) 0; font-size: .95rem; background: #fff }
+.key span::before { content: ''; display: inline-block; width: .8rem; height: .8rem; margin-right: .4rem; vertical-align: -.06rem; background: var(--brick) }
+.key .lease::before { background: var(--teal) }
+.key em { font-style: normal; color: var(--soft) }
+
+main { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: clamp(1.5rem, 3.5vw, 3rem); padding: 1.6rem clamp(1rem, 4vw, 3.2rem) 0; align-items: start }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.4rem; margin-bottom: .6rem }
+.head h2 { flex: 1 }
+.head label { display: flex; align-items: center; gap: .5rem; color: var(--soft) }
+select, .fields input { border: 1.5px solid var(--line); border-radius: 3px; background: #fff; padding: .28rem .5rem; color: var(--ink); min-width: 0 }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums }
+th { text-align: left; font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); padding: .35rem .7rem .35rem 0; white-space: nowrap }
+td { border-bottom: 1px solid var(--line); padding: .5rem .7rem .5rem 0; vertical-align: top }
+.num { text-align: right; white-space: nowrap }
+tbody tr { cursor: pointer }
+tbody tr:hover { background: #f1f8fa }
+tr.on { background: var(--sky) !important }
+td button { border: 0; padding: 0 .5rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em }
+.notes span { display: block; color: #9b2c10; font-weight: 600; line-height: 1.3 }
+aside { border-left: 7px solid var(--ink); padding-left: clamp(1rem, 2vw, 1.6rem) }
+.raw { white-space: pre-line; overflow-wrap: anywhere; margin: .6rem 0; font-size: 1.12rem; line-height: 1.6; max-height: 22rem; overflow: auto }
+mark { background: var(--light); color: inherit; padding: .05em .12em }
+.quiet { color: var(--soft); font-size: .95rem }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem .9rem; margin: 1rem 0 .6rem }
+.fields label { display: grid; font-size: .92rem; color: var(--soft) }
+.fields input { width: 100%; font-size: 1.05rem }
+footer { padding: 2.2rem clamp(1rem, 4vw, 3.2rem) 3rem; color: var(--soft); max-width: 85ch; font-size: .97rem }
+footer a { color: var(--ink) }
+@media (max-width: 64rem) { main { grid-template-columns: minmax(0, 1fr) } aside { order: -1 } }
