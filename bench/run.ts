@@ -15,20 +15,20 @@ const same = (f: Field, want: string | number, got: string | number | undefined)
 }
 const name: Partial<Record<Field, string>> = { deal: 'Sale or rent', kind: 'Type', price: 'Price', area: 'Area', width: 'Width', length: 'Length', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', floors: 'Floors', direction: 'Direction', paper: 'Papers', street: 'Street', district: 'District', city: 'City' }
 function score(list: Row[]) {
-  const s = new Map(CHECKS.map((f) => [f, { right: 0, wrong: 0, missed: 0, made: 0, none: 0 }])), misses: string[] = []
+  const s = new Map(CHECKS.map((f) => [f, { right: 0, wrong: 0, missed: 0, made: 0, none: 0 }])), misses: string[] = [], made: string[] = []
   for (const r of list) {
     const { values } = extract(r.text)
     for (const f of CHECKS) {
       const want = r.facts[f], got = values[f], c = s.get(f)!
-      if (want === undefined) { if (got === undefined) c.none++; else c.made++; continue }
+      if (want === undefined) { if (got === undefined) c.none++; else { c.made++; made.push(`- ${name[f]}: ${got}. "${r.text.replace(/\s+/g, ' ').slice(0, 200)}"`) } continue }
       if (same(f, want, got)) c.right++; else { if (got === undefined) c.missed++; else c.wrong++; misses.push(`- ${name[f]}: wanted ${want}, got ${got ?? 'nothing'}. "${r.text.replace(/\s+/g, ' ').slice(0, 260)}"`) }
     }
   }
-  return { s, misses }
+  return { s, misses, made }
 }
 const pc = (a: number, b: number) => `${((100 * a) / b).toFixed(1)}%`
 const block = (list: Row[]) => { const { s } = score(list), all = [...s.values()], sum = (k: 'right' | 'wrong' | 'missed') => all.reduce((n, c) => n + c[k], 0), total = sum('right') + sum('wrong') + sum('missed'); return `| Field | Listings that state it | Right | Wrong | Not found |\n| --- | ---: | ---: | ---: | ---: |\n${CHECKS.map((f) => { const c = s.get(f)!, n = c.right + c.wrong + c.missed; return `| ${name[f]} | ${n} | ${pc(c.right, n)} | ${c.wrong} | ${c.missed} |` }).join('\n')}\n| **All fields** | ${total} | **${pc(sum('right'), total)}** | ${sum('wrong')} | ${sum('missed')} |` }
-if (process.argv[2] === '--show') console.log(score(rows(process.argv[3]!)).misses.join('\n'))
+if (process.argv[2] === '--show') { const x = score(rows(process.argv[3]!)); console.log([...x.misses, ...(process.argv[4] ? ['## made', ...x.made] : [])].join('\n')) }
 else if (existsSync(new URL('data/test.jsonl', import.meta.url))) {
   const test = rows('test'), start = performance.now(); for (const r of test) extract(r.text)
   const speed = (performance.now() - start) / test.length

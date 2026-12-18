@@ -8,7 +8,7 @@ export interface Listing { values: Partial<Record<Field, string | number>>; span
 
 const A = '(?<![a-z0-9])', Z = '(?![a-z0-9])', N = '\\d+(?:[.,]\\d+)?'
 const WORDS: Record<string, number> = { mot: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 }
-const COUNT = `(\\d{1,2}|${Object.keys(WORDS).join('|')})`
+const COUNT = `(?<![\\d][.,]?)(\\d{1,2}(?![.,]?\\d|\\s*(?:tr(?:ieu)?|ty|m2|mt2)(?![a-z]))|${Object.keys(WORDS).join('|')})`
 const num = (s: string) => Number(s.replace(',', '.'))
 const count = (s: string) => WORDS[s] ?? Number(s)
 type Found = { value: number; span: Span } | null
@@ -94,7 +94,7 @@ export function extract(raw: string): Listing {
   const G = '[^\\S\\n]*', named = (label: string) => `${A}(?:so${G})?(?:${label})${G}:${G}${COUNT}${Z}`
   put('bedrooms', first(t, [named('phong ngu|pn'), `${A}${COUNT}${G}(?:pn|phong ngu|p\\.? ?ngu|ngu|bedrooms?|br)(?![a-z])`, `${A}(?:so )?(?:phong ngu|pn)${G}${COUNT}${Z}`]))
   put('bathrooms', first(t, [named('phong ve sinh|wc|toilet|nha ve sinh|phong tam|ve sinh'), `${COUNT}${G}(?:wc|toilet|tolet|vs|phong (?:ve sinh|tam|wc)|nha ve sinh|nvs|ve ?sinh|phong (?:ve ?sinh|vs)|tam)(?![a-z])`, `${A}(?:so )?(?:phong ve sinh|wc|toilet|nha ve sinh|phong tam)${G}${COUNT}${Z}`]))
-  put('floors', first(t, [`${A}(?:1 |mot )?tret[ ,+va]*${COUNT}\\s*(?:lau|tang)${Z}`], (m) => count(m[1]!) + 1) ?? first(t, [`${A}(?:so${G})?(?:tang|t)${G}:${G}${COUNT}${Z}`, `${A}${COUNT}${G}(?:tang|tam)${Z}`, `${A}(?:so tang|ket cau|xay)[ :]+${COUNT}(?: tang)?${Z}`, `${A}([1-9])t${Z}`, ...(out.values.kind === 'căn hộ' ? [] : [`${A}tang ([1-9])(?=\\s*(?:[,.;\\n]|$))`])], undefined, /(?:lau|o|thu|toa nha|gia)[ :]*$/) ?? first(t, [`${A}${COUNT}\\s*lau${Z}`]))
+  put('floors', first(t, [`${A}(?:1 |mot )?tret[ ,+va]*${COUNT}\\s*(?:lau|tang)${Z}`], (m) => count(m[1]!) + 1) ?? first(t, [`${A}(?:so${G})?(?:tang|t)${G}:${G}${COUNT}${Z}`, `${A}${COUNT}${G}(?:tang|tam)${Z}`, `${A}(?:so tang|ket cau|xay)[ :]+${COUNT}(?: tang)?${Z}`, `${A}(?<!\\d[.,])([1-9])t${Z}`, ...(out.values.kind === 'căn hộ' ? [] : [`${A}tang ([1-9])(?=\\s*(?:[,.;\\n]|$))`])], undefined, /(?:lau|o|thu|toa nha|gia)[ :]*$/) ?? first(t, [`${A}${COUNT}\\s*lau${Z}`]))
   look('direction', DIRECTIONS, (x) => `${A}(?:huong|h)[ :.]*(?:nha |cua |chinh |ban cong |mat tien |ve )*(?:la |ra )?(?:${x})${Z}`)
   look('paper', PAPERS)
 
@@ -119,8 +119,8 @@ export function extract(raw: string): Listing {
     }
   }
   // Without a word for street: a name right before the district, then any name that starts with a family name, as most streets do.
-  const END = '(?=\\s*(?:[,.;)(–-]|$)|\\n|\\s+(?:\\d|(?:quan|huyen|q|h|tp|phuong|p|co|gia|dt|dien|nha|huong|gan|ban|cho|voi|la|khu|tinh|can|chi|sdt|lh|lien)(?![a-z])))', FAMILY = '(?:nguyen|tran|le|pham|huynh|hoang|phan|vu|vo|dang|bui|do|ho|ngo|duong|ly|ha|dinh|truong|to|cao|lam|mai|phung|ton|luong|trinh|doan|dao|chu|thai|luu|quach|kim|bach|tang)'
-  const good = (name: string) => !places.some((p) => name.startsWith(p) || p.endsWith(name)) && !/(?:^| )(?:ban|thue|nha|can ho|dat|dien tich|gia|huong|quan|huyen|tp|phuong|pn|wc|shr|mt|hxh|phong|tang|so|khu|ngay|dep|lien he|gan|tai|cap|chi|ho|du|cua)(?: |$)/.test(name)
+  const END = '(?=\\s*(?:[,.;)(–-]|$)|\\n|\\s+(?:\\d|(?:quan|huyen|q|h|tp|phuong|p|co|gia|dt|dien|nha|huong|gan|ban|cho|voi|la|khu|tinh|can|chi|sdt|lh|lien)(?![a-z])))', FAMILY = '(?:nguyen|tran|le|pham|huynh|hoang|phan|vu|vo|dang|bui|do|ho|ngo|duong|ly|ha|dinh|truong|(?<!o )to|cao|lam|mai|phung|ton|luong|trinh|doan|dao|chu|thai|luu|quach|kim|bach|tang)'
+  const good = (name: string) => !places.some((p) => name.startsWith(p) || p.endsWith(name)) && !/(?:^| )(?:ban|thue|nha|can ho|dat|dien tich|gia|huong|quan|huyen|tp|phuong|pn|wc|shr|mt|hxh|phong|tang|so|khu|ngay|dep|lien he|gan|tai|cap|chi|ho|du|cua|vao|noi|chinh chu)(?: |$)/.test(name)
   for (const [cased, pattern] of [[true, `${A}([a-z]+(?: [a-z]+){1,3})\\s*[,-]\\s*(?:(?:quan|huyen|q|h|tp|thanh pho|thi xa|tx)[ .]*)?(?:${DISTRICTS.map((d) => fold(d.district).replace(/^quan (\\d+)$/, '(?:quan |q[ .]*)$1')).join('|')})${Z}`], [false, `${A}(?:duong|dia chi|vi tri|adr|tai|o)[ :]+(?:tai |o |duong )?(${FAMILY}(?: [a-z]+){1,3}?)${END}`], [true, `${A}(${FAMILY}(?: [a-z]+){1,3}?)${END}`]] as const) {
     for (const m of t.matchAll(new RegExp(pattern, 'g'))) {
       let at = m.index + m[0].indexOf(m[1]!), name = text.slice(at, at + m[1]!.length)
