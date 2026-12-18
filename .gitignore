@@ -9,3 +9,4 @@ __pycache__/
 private/
 .env
 bench/cache/
+bench/*.raw.jsonl
