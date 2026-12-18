@@ -36,7 +36,17 @@ else if (existsSync(new URL('data/test.jsonl', import.meta.url))) {
 
 ## ${test.length} test listings
 
-The facts were drawn first, then Gemma 2 9B wrote a listing around them in one of six styles. The rules were written on listings by another model, Qwen 2.5 7B, about other districts and streets, and were fixed before the test.
+The facts were drawn first, then Gemma 2 9B wrote a listing around them in one of six styles. The rules were written on listings by another model, Qwen 2.5 7B, about other districts and streets, and were fixed before any test listing was opened.
+
+A fact counts only when the listing states it: \`tools/clean.py\` dropped the ones the model left out or changed (4% in both sets), and listings written partly in another script. That check itself was corrected after the test was opened, because it also dropped 15 facts the listings did state. The first scoring below uses the frozen rules with the corrected check, and came to 95.8% either way.
+
+### The first scoring
+
+${readFileSync(new URL('first.md', import.meta.url), 'utf8').trim()}
+
+### After fixing five bugs it showed
+
+"Nhà phố 2 tầng" lost its floors, a bullet was read as a multiplication sign, "rộng 98m2" was read as a width, an area right after the price was skipped, and "Ngô Quyền, Long Biên" took the street for a district. These are the same listings, so this is no longer a blind result.
 
 ${block(test)}
 

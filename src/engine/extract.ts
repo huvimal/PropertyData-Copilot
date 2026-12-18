@@ -73,16 +73,16 @@ export function extract(raw: string): Listing {
   const kind = strong && weak ? (strong.at <= weak.at + 60 ? strong : weak) : (strong ?? weak)
   if (kind) set('kind', kind.v, [kind.at, kind.end])
 
-  const size = new RegExp(`${A}(?:(?:dt|dien tich|kt|kich thuoc|ngang|rong)[ :.]*)*${M}\\s*(?:[x×*]|(?:,|va)?\\s*(?:dai|sau)[ :]*|va(?=\\s*\\d))\\s*${M}`).exec(t)
+  const size = new RegExp(`${A}(?:(?:dt|dien tich|kt|kich thuoc|ngang|rong)[ :.]*)*${M}\\s*(?:[x×]|\\*(?=\\d)|(?:,|va)?\\s*(?:dai|sau)[ :]*|va(?=\\s*\\d))\\s*${M}`).exec(t)
   if (size) {
     const w = metres(size[1]!, size[2]), l = metres(size[3]!, size[4])
     if (w >= 1.5 && l >= 2 && w < 200 && l < 500) { set('width', Math.min(w, l), [size.index, size.index + size[0].length]); set('length', Math.max(w, l), [size.index, size.index + size[0].length]) }
   } else {
-    put('width', first(t, [`${A}(?:ngang|mat tien|rong|chieu ngang|chieu rong)[ :]*(?:la |khoang |hon )?(${N})\\s*m(?:et(?:re)?)?(\\d{1,2})?${Z}`], (m) => metres(m[1]!, m[2])))
-    put('length', first(t, [`${A}(?:dai|chieu dai|sau|chieu sau)[ :]*(?:la |khoang |hon )?(${N})\\s*m(?:et(?:re)?)?(\\d{1,2})?${Z}`], (m) => metres(m[1]!, m[2])))
+    put('width', first(t, [`${A}(?:ngang|mat tien|rong|chieu ngang|chieu rong)[ :]*(?:la |khoang |hon )?(${N})\\s*m(?:et(?:re)?)?(\\d{1,2})?${Z}`], (m) => (m[2] === '2' && num(m[1]!) >= 12 ? NaN : metres(m[1]!, m[2]))))
+    put('length', first(t, [`${A}(?:dai|chieu dai|sau|chieu sau)[ :]*(?:la |khoang |hon )?(${N})\\s*m(?:et(?:re)?)?(\\d{1,2})?${Z}`], (m) => (m[2] === '2' && num(m[1]!) >= 12 ? NaN : metres(m[1]!, m[2]))))
   }
   const SQUARE = `(${N})\\s*(?:m2|m²|mt2|m\\^2|met(?:re)? vuong|m vuong|mv)${Z}`
-  put('area', first(t, [`${A}(?:dien tich|dt|dtcn|dien tich dat)[ :.]*(?:dat |cong nhan |la |khoang |rong |tong |chi |su dung |thuc te )*${SQUARE}`, `${A}${SQUARE}`, `${A}(?:dien tich|dt)[ :.]*(${N})${Z}(?![\\d.,]*\\s*(?:m\\d*\\s*)?[x×*])`], (m) => num(m[1]!), /(?:dtsd|su dung|san|gia|trieu|tr|ty|\/|1)\s*[:/]?\s*$/))
+  put('area', first(t, [`${A}(?:dien tich|dt|dtcn|dien tich dat)[ :.]*(?:dat |cong nhan |la |khoang |rong |tong |chi |su dung |thuc te )*${SQUARE}`, `${A}${SQUARE}`, `${A}(?:dien tich|dt)[ :.]*(${N})${Z}(?![\\d.,]*\\s*(?:m\\d*\\s*)?[x×*])`], (m) => num(m[1]!), /(?:dtsd|su dung|san|gia|\/|1)\s*[:/]?\s*$/))
   if (!out.values.area && out.values.width && out.values.length) set('area', Math.round(Number(out.values.width) * Number(out.values.length) * 10) / 10, out.spans.width!)
 
   const p = price(t, !!isRent)
@@ -94,23 +94,27 @@ export function extract(raw: string): Listing {
   const G = '[^\\S\\n]*', named = (label: string) => `${A}(?:so${G})?(?:${label})${G}:${G}${COUNT}${Z}`
   put('bedrooms', first(t, [named('phong ngu|pn'), `${A}${COUNT}${G}(?:pn|phong ngu|p\\.? ?ngu|ngu|bedrooms?|br)(?![a-z])`, `${A}(?:so )?(?:phong ngu|pn)${G}${COUNT}${Z}`]))
   put('bathrooms', first(t, [named('phong ve sinh|wc|toilet|nha ve sinh|phong tam|ve sinh'), `${COUNT}${G}(?:wc|toilets?|tolet|vs|phong (?:ve sinh|tam|wc)|nha ve sinh|nvs|ve ?sinh|phong (?:ve ?sinh|vs)|tam)(?![a-z])`, `${A}(?:so )?(?:phong ve sinh|wc|toilet|nha ve sinh|phong tam)${G}${COUNT}${Z}`]))
-  put('floors', first(t, [`${A}(?:1 |mot )?tret[ ,+va]*${COUNT}\\s*(?:lau|tang)${Z}`], (m) => count(m[1]!) + 1) ?? first(t, [`${A}(?:so${G})?(?:tang|t)${G}:${G}${COUNT}${Z}`, `${A}${COUNT}${G}(?:tang|tam)${Z}`, `${A}(?:so tang|ket cau|xay)[ :]+${COUNT}(?: tang)?${Z}`, `${A}(?<!\\d[.,])([1-9])t${Z}`, ...(out.values.kind === 'căn hộ' ? [] : [`${A}tang ([1-9])(?=\\s*(?:[,.;\\n]|$))`])], undefined, /(?:lau|o|thu|toa nha|gia)[ :]*$/) ?? first(t, [`${A}${COUNT}\\s*lau${Z}`]))
+  put('floors', first(t, [`${A}(?:1 |mot )?tret[ ,+va]*${COUNT}\\s*(?:lau|tang)${Z}`], (m) => count(m[1]!) + 1) ?? first(t, [`${A}(?:so${G})?(?:tang|t)${G}:${G}${COUNT}${Z}`, `${A}${COUNT}${G}(?:tang|tam)${Z}`, `${A}(?:so tang|ket cau|xay)[ :]+${COUNT}(?: tang)?${Z}`, `${A}(?<!\\d[.,])([1-9])t${Z}`, ...(out.values.kind === 'căn hộ' ? [] : [`${A}tang ([1-9])(?=\\s*(?:[,.;\\n]|$))`])], undefined, /(?:^|[^a-z])(?:lau|o|thu|toa nha|gia)[ :]*$/) ?? first(t, [`${A}${COUNT}\\s*lau${Z}`]))
   look('direction', DIRECTIONS, (x) => `${A}(?:huong|h)[ :.]*(?:nha |cua |chinh |ban cong |mat tien |ve )*(?:la |ra )?(?:${x})${Z}`)
   look('paper', PAPERS)
 
+  const inCity = (city: string) => CITIES.some((c) => c.city === city && t.search(c.pattern) >= 0)
   for (const [field, list] of [['district', DISTRICTS.map((d) => ({ ...d, value: d.district }))], ['city', CITIES.map((c) => ({ ...c, value: c.city }))]] as const) {
-    const hits = list.flatMap((x) => [...t.matchAll(x.pattern)].map((m) => ({ x, at: m.index, end: m.index + m[0].length, sure: /(?:quan|huyen|thanh pho|tp|thi xa|tx|q|h)[ .]*$/.test(t.slice(Math.max(0, m.index - 11), m.index)) || /\d/.test(m[0]), street: /(?:duong|(?<!nha |khu )pho|mat tien|mt|hem)\s*$/.test(t.slice(Math.max(0, m.index - 14), m.index)) }))).filter((h) => !h.street).sort((a, b) => Number(b.sure) - Number(a.sure) || a.at - b.at)
+    const hits = list.flatMap((x) => [...t.matchAll(x.pattern)].map((m) => ({ x, at: m.index, end: m.index + m[0].length, sure: /(?:quan|huyen|thanh pho|tp|thi xa|tx|q|h)[ .]*$/.test(t.slice(Math.max(0, m.index - 11), m.index)) || /\d/.test(m[0]), street: /(?:duong|(?<!nha |khu )pho|mat tien|mt|hem)\s*$/.test(t.slice(Math.max(0, m.index - 14), m.index)) }))).filter((h) => !h.street), next = (h: { end: number }) => hits.some((o) => o.at > h.end && /^[^a-z0-9]{1,4}$/.test(t.slice(h.end, o.at)))
+    // "Ngô Quyền, Long Biên, Hà Nội" holds two names of districts. The one in the stated city counts, and the first of two in a row is a street.
+    if (field === 'district') hits.sort((a, b) => Number(b.sure) - Number(a.sure) || Number(inCity(b.x.city)) - Number(inCity(a.x.city)) || Number(next(a)) - Number(next(b)) || a.at - b.at)
+    else hits.sort((a, b) => Number(b.sure) - Number(a.sure) || a.at - b.at)
     if (hits[0]) set(field, hits[0].x.value, [hits[0].at, hits[0].end])
   }
   if (!out.values.city && out.values.district) set('city', DISTRICTS.find((d) => d.district === out.values.district)!.city, out.spans.district!)
 
-  const NAME = '((?:\\p{Lu}\\p{L}*|\\d{1,2}(?= Tháng))(?: (?:\\p{Lu}\\p{L}*|\\d{1,2}))*)', HOUSE = '(?:[Ss]ố )?(?:\\d+[\\w/]* )?', places = [...DISTRICTS.map((d) => fold(d.district)), ...CITIES.map((c) => fold(c.city)), 'viet nam', 'trung tam', 'khu vuc']
+  const NAME = '((?:\\p{Lu}\\p{L}*|\\d{1,2}(?= Tháng))(?: (?:\\p{Lu}\\p{L}*|\\d{1,2}))*)', HOUSE = '(?:[Ss]ố )?(?:\\d+[\\w/]* )?', places = [...DISTRICTS.filter((d) => d.district === out.values.district || !out.values.district || !inCity(String(out.values.city)) || inCity(d.city)).map((d) => fold(d.district)), ...CITIES.map((c) => fold(c.city)), 'viet nam', 'trung tam', 'khu vuc']
   // First after a word for street, then after "tại" or "địa chỉ", where the name of a district may stand instead.
   for (const [rank, pattern] of [`(?:[Đđ]ường|ĐƯỜNG|(?<![Nn]hà |NHÀ |[Kk]hu )(?:[Pp]hố|PHỐ)|[Hh]ẻm|[Nn]gõ)(?: số \\d+| \\d+[\\w/]*| đường| phố| xe hơi| oto| ô tô)*[: ]+(?:tên |là )?${HOUSE}${NAME}`, `(?:[Đđ]ịa chỉ|ĐỊA CHỈ|[Đđ][/.]?[Cc]|[Vv]ị trí)[: ]+(?:tại |ở )?${HOUSE}${NAME}`, `(?:[Tt]ại|TẠI|[Ởở]|Ở)[: ]+(?:khu vực )?${HOUSE}${NAME}(?=,)`, `(?:[Mm]ặt tiền|MT|HXH)[: ]+(?:đường |Đường )?${HOUSE}${NAME}`].entries()) {
     for (const m of text.matchAll(new RegExp(`(?<!\\p{L})(?:${pattern})`, 'gu'))) {
       let name = m[1]!.replace(/^(?:(?:PN|WC|SHR|MT|HXH|DT|Q|Đường|ĐƯỜNG) )+/, '').split(' ').slice(0, 5).join(' ').replace(/(?: \d+)+$/, '').replace(/ (?:Quận|QUẬN|Q|Huyện|TP|Phường|P|Thành|Hướng|Diện|Giá|DT|Với|Gần)(?![\p{L}]).*$/u, '')
       // "Quang Trung Hà Đông" is a street followed by its district.
-      for (const d of [out.values.district, out.values.city]) if (typeof d === 'string' && fold(name).endsWith(` ${fold(d)}`)) name = name.slice(0, -d.length - 1).replace(/ \d+$/, '')
+      for (const d of [out.values.district, out.values.city]) if (typeof d === 'string' && fold(name).indexOf(` ${fold(d)} `) > 0) name = name.slice(0, fold(name).indexOf(` ${fold(d)} `)); else if (typeof d === 'string' && fold(name).endsWith(` ${fold(d)}`)) name = name.slice(0, -d.length - 1).replace(/ \d+$/, '')
       if (name.split(' ').length < 2 || (rank > 0 && places.some((p) => fold(name).startsWith(p))) || /^(?:quan|huyen|tp|thanh pho|phuong|nha|can ho|dat|khu|chung cu|du an|kinh doanh|ngang|tron goi|trung tam|o to|xe hoi|lon|rong|ban|tai|nghi|nang dong|duong) /.test(`${fold(name)} `)) continue
       if (CITIES.some((c) => fold(c.city).endsWith(fold(name))) || new RegExp(`^(?:${DIRECTIONS.map(([d]) => d).join('|')})$`).test(fold(name))) continue
       const at = m.index + m[0].length - m[1]!.length + m[1]!.indexOf(name)

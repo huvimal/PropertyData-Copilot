@@ -47,8 +47,10 @@ def stated(field, value, text):
     if field in ("bedrooms", "bathrooms", "floors"):
         return bool(re.search(rf"(?<!\d){int(value)}(?!\d)|\b{WORDS.get(int(value), '#')}\b", t)) or (field == "floors" and bool(re.search(r"\blau\b", t)))
     scale = (1e9 if value >= 1e9 else 1e6) if field == "price" else 1
-    plain = re.sub(r"(?<=\d)\s*(?:[.,]|tr(?:ieu)?|ty|ti|m(?!2(?!\d)))\s*(?=\d)", "", t)
-    plain = re.sub(r"(?<=\d)m2\b", " m2", plain)
+    # "15,5", "15tr5" and "4m2" are one number each, with or without the separator. The plain text keeps "20m 5 phong" apart.
+    joined = re.sub(r"(?<=\d)(?:[.,]|tr(?:ieu)?|ty|ti|m)(?=\d)", "", t)
+    spaced = re.sub(r"(?<=\d)\s*(?:[.,]|tr(?:ieu)?|ty|ti)\s*(?=\d)", "", t)
+    plain = f"{re.sub(r'm2', ' ', joined)} {joined} {spaced} {re.sub(r'm2|mt2', ' ', t)}"
     return any(re.search(rf"(?<!\d){digits(v)}0*(?!\d)", plain) for v in (value / scale, value / 1e6 if field == "price" else value))
 
 
