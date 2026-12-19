@@ -1,114 +1,78 @@
-# PropertyData Copilot
+# PropertyData
 
-Local property-listing normalization, reviewed catalog search and duplicate candidates. Optional
-Groq calls extract text facts or propose query filters; deterministic rules preserve price bases and
-apply confirmed hard constraints. This is a personal prototype, not a valuation or investment service.
+Turns Vietnamese property listings into a table: price, area, rooms, address and papers, each with the words it came from. Runs in the browser: listings are never uploaded.
 
-## Start (Python 3.11+, Windows PowerShell)
+![Listings drawn as a street, with the table below](docs/demo.png)
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8511
-```
+## What it does
 
-Open http://127.0.0.1:8511. [Vietnamese walkthrough](HUONG_DAN.md) · [Validation scope](VALIDATION.md) · [Case study](CASE_STUDY.md).
+- Reads the many ways people write the same thing: `5tỷ750`, `4m2x15`, `1 trệt 2 lầu`, `SHR`, text without accents
+- Marks in the listing where each value was found, and lets you correct it
+- Flags likely duplicates, odd prices, and a width and length that do not fit the area
+- Draws every listing as a house, as tall as its price per square metre
+- Takes pasted text, TXT, CSV or JSON, and saves a CSV
 
-## Workflow
+## Results
+
+239 listings written by Gemma 2 9B around facts drawn beforehand, in six styles. The rules were written on listings by a different model about other districts and streets, then frozen.
+
+| Field | Right |
+| --- | ---: |
+| Sale or rent | 100.0% |
+| Bedrooms | 99.4% |
+| Area | 99.1% |
+| Width, length | 98.3% |
+| District | 96.2% |
+| Price | 94.1% |
+| Floors | 86.5% |
+| Street | 86.4% |
+| Direction | 85.7% |
+| **All 14 fields** | **95.8%** |
+
+- **These are written listings, not real ones.** Real posts are protected by the sites that publish them, so the result says how the app handles styles and abbreviations, not a whole market.
+- **Streets are the weak spot.** Without the word "đường", a street looks like any other name.
+- Two thirds of the mistakes are empty fields, which are easy to see. The other 35 of 2,495 values were wrong.
+- The test showed five bugs. With them fixed, the same listings score 96.8%, which is no longer a blind result.
+
+[Full report, with every remaining mistake](reports/benchmark.md)
+
+## How it works
 
 ```mermaid
 flowchart LR
-    CSV[CSV listings] --> Extract[Rules or explicit Groq extraction]
-    Extract --> Normalize[Source evidence and unit validation]
-    Normalize --> Draft[Editable saved facts]
-    Draft --> Review[Human source and duplicate review]
-    Review --> Approved[Approved catalog]
-    Question[Natural-language request] --> Proposal[Proposed filters]
-    Proposal --> Confirm[User confirms typed filters]
-    Approved --> Search[Hard constraints then lexical ranking]
-    Confirm --> Search
-    Approved --> Export[Reviewed CSV and audit JSON]
+    A[Listings] --> B[Split and strip accents]
+    B --> C[Find amounts, sizes and counts]
+    B --> D[Look up districts and cities]
+    C --> E[Score candidates: total, per m², deposit, fee]
+    D --> F[Street: the name left over]
+    E --> G[Table]
+    F --> G
+    G --> H[Compare listings: duplicates, odd prices]
 ```
 
-## Domain safeguards
+- **Rules, not a model.** Reading a listing takes under a millisecond, and every value points back to its place in the text.
+- **Not every amount is the price.** Deposits, fees, current rent and prices per square metre are told apart by the words around them.
+- **Accents are stripped one letter for one letter**, so a match in the plain text marks the right letters in the original.
 
-- Keep `price_vnd` and `price_basis` separate: total, per_m2 or per_month.
-- For sale listings, per-m2 price × explicit area can yield `sale_total_vnd`, marked `price_is_derived`.
-  It is a calculation, not a printed total, market valuation or settlement figure.
-- Rent budgets use explicit monthly rent only. Rent without a time basis cannot be approved with
-  that ambiguous price. Sale and rent are not combined under one budget.
-- Currency values are VND decimal strings, normalized with Decimal, without guessed grouping separators.
-  The offline source parser accepts integer or one/two decimal places using comma/dot; ambiguous
-  formats such as `2.500 triệu` require review rather than guessing scale.
-- Areas need explicit m²/m2. Missing bedrooms/area/price remain null, not zero.
-- Repeated explicit price/area values, including title-versus-body price conflicts, must agree.
-- AI facts require literal source quotes and field-specific normalization checks. Ambiguous explicit
-  labels override an AI choice. These checks are not proof that the listing itself is truthful.
-- Human review requires purpose/type and coherent price units. Incomplete listings may be approved;
-  unknown values still fail any applicable hard filter. Manual edits rely on genuine source review.
+## Limits
 
-## Search semantics
+- Districts carry their names from before the 2025 mergers, as listings still do.
+- A typing mistake in a listing stays one: "82 tỷ" for 8.2 is flagged only when it stands out from the others.
+- It reads text only. Facts that appear only in photos are lost.
 
-Queries can be proposed with offline Vietnamese patterns or a user-triggered Groq call. The proposal
-does not run a search until the user confirms the structured form. `dưới` preserves strict `<`;
-`tối đa/không quá` preserves `≤`. Bare `2PN` maps to exactly two bedrooms; `ít nhất 2` maps to a minimum.
-Minimum area supports `≥` and `>`. Budget without sale/rent purpose is rejected.
+## Run it
 
-Supported hard constraints: purpose, property type, city, area label, bedroom bounds, minimum area,
-maximum budget. Other keywords only influence lexical ranking and do not become guaranteed amenities.
-TF-IDF uses the approved catalog and a small synonym mapping; it is **not embedding-based semantic search**.
-Cosine rank scores are not match probabilities. Hard filters cannot be bypassed by a high lexical score.
+Needs Node 22:
 
-City aliases include TP.HCM/Hồ Chí Minh and Hà Nội. Unknown explicit city labels are retained as text.
-Area labels are source strings, not verified administrative boundaries or geocoded addresses. Same
-area names across different cities remain distinct when the city constraint is applied.
-
-## Duplicate candidates and photos
-
-Exact source-text copies, high text similarity within the same known context, or near dHash matches
-produce candidates only. No automatic merges/deletions. dHash compares 64 grayscale horizontal
-gradient bits; resized/reused/blank photos can collide and cannot establish property identity.
-Uploaded JPG/PNG photos (5 MB / 16M pixels) stay local and are not sent to Groq.
-
-## Persistence and review
-
-SQLite stores source text, raw extraction, saved facts, extraction warnings, local events and review.
-Reimporting identical IDs/content is idempotent. Source changes clear old facts/photos and review;
-edits, photo attachment and provider errors revoke approval. Revision checks reject stale writes.
-Historical extraction warnings remain labeled as such after a manual edit; current schema/quality
-checks are separate. Reviewer aliases are not authenticated identities, and history is not immutable.
-
-Search/export only include valid approved revisions. ZIP contains `reviewed-listings.csv` and
-`audit.json` with current source/facts, extraction and approval. It does not contain all local events
-or original photo bytes. CSV text is formula-escaped; explicit zero-bedroom studios remain zero.
-Private DB, photos and generated evaluation reports are ignored by Git.
-
-## Optional Groq processing
-
-Default text model: `openai/gpt-oss-120b`. Confirm availability and permissions in
-[Groq's model documentation](https://console.groq.com/docs/models). Each explicit extraction sends
-only the selected listing text; each AI filter proposal sends the question. No API call on load,
-no stored key and no automatic retry. Provider errors revoke the affected listing's approval.
-This project's provider tests use mocks; no independently labeled live model evaluation is included.
-
-## Evaluation
-
-```powershell
-.\.venv\Scripts\python.exe -X utf8 evaluate.py --output reports/my-evaluation-v1.json
+```bash
+npm install
+npm run dev
 ```
 
-Sixteen authored synthetic listings have references for price value/basis, area and bedrooms. Four
-query fixtures check strict/inclusive budgets, rent isolation and per-m2 derivation. Fixtures simulate
-review eligibility for filter testing; they are not evidence of actual independent human review.
-References and data were authored together, so perfect fixture results are not real-market or live
-AI extraction accuracy. Duplicate precision/recall and real listing truth are not benchmarked.
-Reports refuse overwrite; select a fresh filename. Rule/query fixture mismatches return nonzero.
+Checks: `npm test`, `npm run bench`, and `npm run build && npm run e2e`.
 
-## Scope limits
+The site is static. To publish it on GitHub Pages, open Settings > Pages and set Source to GitHub Actions.
 
-Local single-user prototype, no scraping, publishing integration, map/geocoding, legal-status or
-ownership checks, real market price feed or property valuation. No transformer embeddings or
-automatic identity resolution. Source facts and user-confirmed filters can still be wrong. Before
-stronger claims, collect permitted independent listings, label units/missing fields/duplicate groups,
-freeze rules and prompts, and measure extraction, filter interpretation and duplicate decisions separately.
+## The earlier version
+
+[`python/`](python) holds the first prototype, which used a hosted model.
